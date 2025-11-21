@@ -1395,7 +1395,7 @@ function create_distribution(project_dir::String,
     manifest_pkg_entries = gather_dependency_entries(ctx)
     bundle_custom_stdlibs(ctx, dist_dir, manifest_pkg_entries, copy_globs)
 
-    bundle_julia_libexec(ctx, dist_dir)
+    bundle_julia_libexec(ctx, dist_dir; all=true)
     bundle_julia_executable(dist_dir)
     bundle_artifacts(ctx, dist_dir; include_lazy_artifacts)
     include_preferences && bundle_preferences(ctx, dist_dir)
@@ -2002,12 +2002,21 @@ function _copy_julia_libraries(stdlibs, lib_dir, libjulia_dir, app_lib_dir, app_
     return BundledLibraries(base_dests, stdlib_dests)
 end
 
-@timeit TO "bundle libexec" function bundle_julia_libexec(ctx, dest_dir)
-    # Bundle the executables (`7z`, `zstd`, ...) of the stdlib JLLs in the project
+@timeit TO "bundle libexec" function bundle_julia_libexec(ctx, dest_dir; all::Bool=false)
+    # Bundle the executables (`7z`, `zstd`, ...) of the stdlib JLLs in the project,
+    # or everything in `libexec` (`lld`, `dsymutil`, ...) if `all` is set
     libexec_dir = joinpath(Sys.BINDIR::String, Base.PRIVATE_LIBEXECDIR)
     isdir(libexec_dir) || return
     # (normpath is required in case `bin` does not exist in `dest_dir`)
     bundle_libexec_dir = normpath(joinpath(dest_dir, "bin", Base.PRIVATE_LIBEXECDIR))
+    if all
+        mkpath(bundle_libexec_dir)
+        for file in readdir(libexec_dir)
+            src_path = joinpath(libexec_dir, file)
+            isfile(src_path) && cp(src_path, joinpath(bundle_libexec_dir, file); force=true)
+        end
+        return
+    end
     for stdlib in gather_stdlibs_project(ctx)
         endswith(stdlib, "_jll") || continue
         for exe in stdlib_jll_files(stdlib, libexec_dir)
