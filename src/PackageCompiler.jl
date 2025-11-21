@@ -2048,18 +2048,23 @@ function _copy_julia_libraries(stdlibs, lib_dir, libjulia_dir, app_lib_dir, app_
 end
 
 @timeit TO "bundle libexec" function bundle_julia_libexec(ctx, dest_dir)
-    # Bundle the executables (`7z`, `zstd`, ...) of the stdlib JLLs in the project
-    libexec_dir = joinpath(Sys.BINDIR::String, Base.PRIVATE_LIBEXECDIR)
-    isdir(libexec_dir) || return
+    source_libexec_dir = joinpath(Sys.BINDIR::String, Base.PRIVATE_LIBEXECDIR)
+    if !isdir(source_libexec_dir)
+        return
+    end
+
     # (normpath is required in case `bin` does not exist in `dest_dir`)
     bundle_libexec_dir = normpath(joinpath(dest_dir, "bin", Base.PRIVATE_LIBEXECDIR))
-    for stdlib in gather_stdlibs_project(ctx)
-        endswith(stdlib, "_jll") || continue
-        for exe in stdlib_jll_files(stdlib, libexec_dir)
-            mkpath(bundle_libexec_dir)
-            cp(exe, joinpath(bundle_libexec_dir, basename(exe)); force=true)
+    mkpath(bundle_libexec_dir)
+
+    # Copy all files from the libexec directory (7z, dsymutil, lld, etc.)
+    for file in readdir(source_libexec_dir)
+        src_path = joinpath(source_libexec_dir, file)
+        if isfile(src_path)
+            cp(src_path, joinpath(bundle_libexec_dir, file); force=true)
         end
     end
+
     return
 end
 
