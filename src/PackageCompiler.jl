@@ -94,7 +94,7 @@ function default_app_cpu_target()
     Sys.ARCH === :i686        ?  "pentium4;sandybridge,-xsaveopt,clone_all"                                                  :
     Sys.ARCH === :x86_64      ?  "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)"  :
     Sys.ARCH === :arm         ?  "armv7-a;armv7-a,neon;armv7-a,neon,vfp4"                                                    :
-    Sys.ARCH === :aarch64     ?  "generic"   #= is this really the best here? =#                                             :
+    Sys.ARCH === :aarch64     ?  "generic;cortex-a57;thunderx2t99;armv8.2-a,crypto,fullfp16,lse,rdm"                         :
     Sys.ARCH === :powerpc64le ?  "pwr8"                                                                                      :
         "generic"
 end
