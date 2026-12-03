@@ -14,7 +14,6 @@ using RelocatableFolders
 using TOML
 using Glob
 using TimerOutputs: TimerOutput, @timeit, reset_timer!
-using p7zip_jll: p7zip_path
 
 export create_sysimage, create_app, create_library
 
@@ -1807,8 +1806,7 @@ function _copy_julia_libraries(stdlibs, lib_dir, libjulia_dir, app_lib_dir, app_
     end
 
     # Required libraries
-    os = Sys.isapple() ? "mac" : Sys.iswindows() ? "windows" : "linux"
-    for lib in required_libraries[os]
+    for lib in required_libraries
         if Sys.islinux() && lib == "libstdc++"
             matches = libstdcxx
         else
@@ -1821,6 +1819,14 @@ function _copy_julia_libraries(stdlibs, lib_dir, libjulia_dir, app_lib_dir, app_
             push!(base_dests, dest)
             yield() # give the spinner a chance to render
         end
+    end
+
+    for jll in base_jlls, match in stdlib_jll_files(jll, libjulia_dir)
+        dest = joinpath(app_libjulia_dir, basename(match))
+        isfile(dest) && continue
+        cp(match, dest)
+        push!(base_dests, dest)
+        yield() # give the spinner a chance to render
     end
 
     # For libstdc++, add additional symlinks since above only the library itself was copied
@@ -1856,17 +1862,13 @@ function _copy_julia_libraries(stdlibs, lib_dir, libjulia_dir, app_lib_dir, app_
 
     for stdlib in stdlibs
         dests = String[]
-        libs = get(Vector{String}, jll_mapping, stdlib)
-        for lib in libs
-            lib = glob_pattern_lib(lib)
-            matches = glob(lib, libjulia_dir)
-            for match in matches
-                destpath = joinpath(app_libjulia_dir, basename(match))
-                isfile(destpath) && continue
-                cp(match, destpath)
-                push!(dests, destpath)
-                yield() # give the spinner a chance to render
-            end
+        endswith(stdlib, "_jll") || continue
+        for match in stdlib_jll_files(stdlib, libjulia_dir)
+            destpath = joinpath(app_libjulia_dir, basename(match))
+            isfile(destpath) && continue
+            cp(match, destpath)
+            push!(dests, destpath)
+            yield() # give the spinner a chance to render
         end
         isempty(dests) || push!(stdlib_dests, stdlib => dests)
     end
@@ -1875,19 +1877,18 @@ function _copy_julia_libraries(stdlibs, lib_dir, libjulia_dir, app_lib_dir, app_
 end
 
 @timeit TO "bundle libexec" function bundle_julia_libexec(ctx, dest_dir)
-    # We only bundle the `7z` executable at the moment
-    @assert ctx.env.manifest !== nothing
-    if !any(x -> x.name == "p7zip_jll", values(ctx.env.manifest))
-        return
-    end
-
+    # Bundle the executables (`7z`, `zstd`, ...) of the stdlib JLLs in the project
+    libexec_dir = joinpath(Sys.BINDIR::String, Base.PRIVATE_LIBEXECDIR)
+    isdir(libexec_dir) || return
     # (normpath is required in case `bin` does not exist in `dest_dir`)
     bundle_libexec_dir = normpath(joinpath(dest_dir, "bin", Base.PRIVATE_LIBEXECDIR))
-    mkpath(bundle_libexec_dir)
-
-    p7zip_exe = basename(p7zip_path)
-    cp(p7zip_path, joinpath(bundle_libexec_dir, p7zip_exe))
-
+    for stdlib in gather_stdlibs_project(ctx)
+        endswith(stdlib, "_jll") || continue
+        for exe in stdlib_jll_files(stdlib, libexec_dir)
+            mkpath(bundle_libexec_dir)
+            cp(exe, joinpath(bundle_libexec_dir, basename(exe)); force=true)
+        end
+    end
     return
 end
 
