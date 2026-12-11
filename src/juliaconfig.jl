@@ -57,7 +57,8 @@ function ldlibs()
     if Sys.isunix() && !Sys.isapple()
         return "-Wl,-rpath-link,$(shell_escape(julia_libdir())) -Wl,-rpath-link,$(shell_escape(julia_private_libdir())) $libnames"
     elseif Sys.iswindows()
-        return "$libnames -lopenlibm"
+        # Atomics wider than the CPU target supports become `__atomic_*` libcalls
+        return "$libnames -lopenlibm -latomic"
     else
         return "$libnames"
     end
