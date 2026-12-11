@@ -1335,6 +1335,7 @@ function _create_app(package_dir::String,
     bundle_julia_libexec(ctx, app_dir)
     bundle_julia_executable(app_dir)
     bundle_project(ctx, app_dir)
+    bundle_stdlib_projects(ctx, app_dir)
     include_preferences && bundle_preferences(ctx, app_dir)
     bundle_cert(app_dir)
     quiet || print_bundle_info(library_info, artifact_info)
@@ -1575,6 +1576,7 @@ function _create_library(package_or_project::String,
     bundle_julia_libexec(ctx, dest_dir)
     bundle_headers(dest_dir, header_files)
     bundle_project(ctx, dest_dir)
+    bundle_stdlib_projects(ctx, dest_dir)
     include_preferences && bundle_preferences(ctx, dest_dir)
     bundle_cert(dest_dir)
     quiet || print_bundle_info(library_info, artifact_info)
@@ -1681,6 +1683,20 @@ end
     d["deps"] = ctx.env.project.deps
 
     Pkg.Types.write_project(d, joinpath(julia_share, "Project.toml"))
+end
+
+# Pkg reads the `Project.toml` of all stdlibs in `Sys.STDLIB` to figure out which packages
+# are stdlibs and errors if that directory does not exist.
+function bundle_stdlib_projects(ctx, dir)
+    "Pkg" in gather_stdlibs_project(ctx) || return
+    stdlib_dir = joinpath(dir, "share", "julia", "stdlib", "v$(VERSION.major).$(VERSION.minor)")
+    for stdlib in _STDLIBS
+        project_file = joinpath(Sys.STDLIB, stdlib, "Project.toml")
+        isfile(project_file) || continue
+        mkpath(joinpath(stdlib_dir, stdlib))
+        cp(project_file, joinpath(stdlib_dir, stdlib, "Project.toml"); force=true)
+    end
+    return
 end
 
 @timeit TO "bundle executable" function bundle_julia_executable(dir::String)
