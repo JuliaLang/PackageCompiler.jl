@@ -332,8 +332,7 @@ end
 
 supports_sysimage_compression() = hasfield(typeof(Base.JLOptions()), :compress_sysimage)
 
-# JuliaLang/julia#61649
-supports_split_sysimage() = VERSION >= v"1.14.0-DEV.2885"
+supports_split_sysimage() = isdefined(Base, :JI_FLAG_SPLIT)
 
 function sysimage_ji_path(sysimage_path::String)
     dir, file = splitdir(sysimage_path)
