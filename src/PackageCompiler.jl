@@ -155,7 +155,7 @@ const _STDLIBS = readdir(Sys.STDLIB)
 function default_sysimage_stdlibs()
     if VERSION < v"1.11"
         # Julia 1.10
-        return [
+        stdlibs = [
             Base.PkgId(Base.UUID("29816b5a-b9ab-546f-933c-edad1886dfa8"), "LibSSH2_jll"),
             Base.PkgId(Base.UUID("4536629a-c528-5b80-bd46-f80d51c5b363"), "OpenBLAS_jll"),
             Base.PkgId(Base.UUID("8e850ede-7688-5339-a07c-302acd2aaf8d"), "nghttp2_jll"),
@@ -181,7 +181,6 @@ function default_sysimage_stdlibs()
             Base.PkgId(Base.UUID("8bf52ea8-c179-5cab-976a-9e18b702a9bc"), "CRC32c"),
             Base.PkgId(Base.UUID("56ddb016-857b-54e1-b83d-db4d58db5568"), "Logging"),
             Base.PkgId(Base.UUID("3fa0cd96-eef1-5676-8a61-b3b8758bbffb"), "REPL"),
-            Base.PkgId(Base.UUID("c8ffd9c3-330d-5841-b78e-0817d7145fa1"), "MbedTLS_jll"),
             Base.PkgId(Base.UUID("b27032c2-a3e7-50c8-80cd-2d36dbcbfd21"), "LibCURL"),
             Base.PkgId(Base.UUID("ca575930-c2e3-43a9-ace4-1e988b2c1908"), "NetworkOptions"),
             Base.PkgId(Base.UUID("a4e569a6-e804-4fa4-b0f3-eef7a1d5b13e"), "Tar"),
@@ -194,6 +193,16 @@ function default_sysimage_stdlibs()
             Base.PkgId(Base.UUID("de0858da-6303-5e67-8744-51eddeeeb8d7"), "Printf"),
             Base.PkgId(Base.UUID("0dad84c5-d112-42e6-8d28-ef12dabb789f"), "ArgTools"),
         ]
+        # In Julia 1.10.15 MbedTLS_jll is replaced by OpenSSL_jll, and PCRE2_jll, Zlib_jll and Zstd_jll are added
+        if VERSION >= v"1.10.15-"
+            push!(stdlibs, Base.PkgId(Base.UUID("458c3c95-2e84-50aa-8efc-19380b2a3a95"), "OpenSSL_jll"))
+            push!(stdlibs, Base.PkgId(Base.UUID("efcefdf7-47ab-520b-bdef-62a2eaa19f15"), "PCRE2_jll"))
+            push!(stdlibs, Base.PkgId(Base.UUID("83775a58-1f1d-513f-b197-d71354ab007a"), "Zlib_jll"))
+            push!(stdlibs, Base.PkgId(Base.UUID("3161d3a3-bdf6-5164-811a-617609db77b4"), "Zstd_jll"))
+        else
+            push!(stdlibs, Base.PkgId(Base.UUID("c8ffd9c3-330d-5841-b78e-0817d7145fa1"), "MbedTLS_jll"))
+        end
+        return stdlibs
     else
         # Julia 1.11, 1.12, 1.13+
         stdlibs = [
