@@ -323,6 +323,16 @@ end
                 @test filesize(split_sysimage_path) < filesize(sysimage_path)
                 str = read(`$(Base.julia_cmd()) -J $(split_sysimage_path) -e 'println(Example.hello("split"))'`, String)
                 @test occursin("Hello, split", str)
+
+                # a failed build leaves the existing sysimage intact
+                failing_script = joinpath(tmp, "fail.jl")
+                write(failing_script, "error(\"fail\")")
+                @test_throws Exception create_sysimage(; sysimage_path=split_sysimage_path,
+                                                       project=new_project,
+                                                       split_sysimage=true,
+                                                       script=failing_script)
+                @test success(`$(Base.julia_cmd()) -J $(split_sysimage_path) -e '1'`)
+                @test count(endswith(".ji"), readdir(tmp)) == 1
             else
                 @test_throws "requires Julia v1.14" create_sysimage(; sysimage_path,
                                                                     project=new_project,

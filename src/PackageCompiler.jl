@@ -1050,13 +1050,14 @@ function _create_sysimage(packages::Union{Nothing, String, Symbol, Vector{String
     # Bug report: https://github.com/JuliaLang/PackageCompiler.jl/issues/738
     # PR: https://github.com/JuliaLang/PackageCompiler.jl/pull/930
     object_files = [object_file]
-    ji_file = nothing
+    ji_file = ji_tmp = nothing
     if split_sysimage
         ji_file = sysimage_ji_path(abspath(sysimage_path))
         mkpath(dirname(ji_file))
+        ji_tmp = tempname(dirname(ji_file)) * ".ji"
     end
     try
-        create_sysimg_object_file(object_file, ji_file, packages, packages_sysimg;
+        create_sysimg_object_file(object_file, ji_tmp, packages, packages_sysimg;
                                 project,
                                 base_sysimage,
                                 precompile_execution_file,
@@ -1094,13 +1095,12 @@ function _create_sysimage(packages::Union{Nothing, String, Symbol, Vector{String
                                     compat_level,
                                     version,
                                     soname)
-    catch
-        ji_file !== nothing && rm(ji_file; force=true)
-        rethrow()
+        ji_file !== nothing && mv(ji_tmp, ji_file; force=true)
     finally
         foreach(object_files) do file
             rm(file; force=true)
         end
+        ji_tmp !== nothing && rm(ji_tmp; force=true)
     end
 
     @timeit TO "install_name_tool" if Sys.isapple()
