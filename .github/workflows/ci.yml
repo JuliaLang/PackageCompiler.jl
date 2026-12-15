@@ -89,7 +89,7 @@ jobs:
           version: ${{ matrix.julia-version }}
           arch: ${{ runner.arch }}
       - uses: julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36 # v3.5.0
-      - uses: julia-actions/julia-runtest@6e050c8013b833b1195105ff2fce9cd802f53271 # v1.12.0
+      - uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1 # v1.13.0
         env:
           PACKAGECOMPILER_TEST_APP_CONFIGURATION: ${{ matrix.app-configuration }}
           PACKAGECOMPILER_TEST_EXTENDED: ${{ matrix.extended-tests }}
