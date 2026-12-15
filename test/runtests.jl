@@ -355,7 +355,8 @@ end
             test_load_path = mktempdir()
             test_depot_path = mktempdir()
             app_path(app_name) = abspath(app_compiled_dir, "bin", app_name * (Sys.iswindows() ? ".exe" : ""))
-            app_output = withenv("JULIA_DEPOT_PATH" => test_depot_path, "JULIA_LOAD_PATH" => test_load_path) do
+            # (offline: do not let `Pkg.status` in the app install a registry)
+            app_output = withenv("JULIA_DEPOT_PATH" => test_depot_path, "JULIA_LOAD_PATH" => test_load_path, "JULIA_PKG_OFFLINE" => "true") do
                 read(`$(app_path("MyApp")) I get --args áéíóú --julia-args --threads=3 --check-bounds=yes -O1`, String)
             end
 
@@ -401,6 +402,8 @@ end
 
             @test occursin("LLVMExtra path: ok!", app_output)
             @test occursin("micromamba_jll path: ok!", app_output)
+            # Pkg.status
+            @test occursin("[7876af07] Example", app_output)
 
             # Test second app
             app_output = read(`$(app_path("SecondApp"))`, String)

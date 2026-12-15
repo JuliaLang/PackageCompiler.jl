@@ -4,6 +4,7 @@ using Example
 using HelloWorldC_jll
 using Artifacts
 using Distributed
+using Pkg
 using Random
 using LLVMExtra_jll
 
@@ -82,6 +83,8 @@ function real_main()
     println("n = $n")
     @eval @everywhere using Example
     @everywhere println(Example.domath(3))
+
+    Pkg.status(; io=stdout)
 
     if isfile(LLVMExtra_jll.libLLVMExtra_path)
         println("LLVMExtra path: ok!")
