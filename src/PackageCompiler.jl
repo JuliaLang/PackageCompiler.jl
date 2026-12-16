@@ -989,6 +989,9 @@ function _create_sysimage(packages::Union{Nothing, String, Symbol, Vector{String
 
     check_packages_in_project(ctx, packages)
 
+    # Fail before instantiation and compilation if the output directory cannot be created.
+    mkpath(dirname(sysimage_path))
+
     # Instantiate the project
 
     if instantiate
