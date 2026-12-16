@@ -1293,9 +1293,10 @@ function _create_app(package_dir::String,
     package_name = ctx.env.pkg.name
     project = dirname(ctx.env.project_file)
 
-    # add precompile statements for functions that will be called from the C main() wrapper
+    # Link the launchers first so an incompatible C compiler fails before the sysimage build.
     precompiles = String[]
-    for (_, julia_main) in executables
+    for (app_name, julia_main) in executables
+        create_executable_from_sysimg(joinpath(app_dir, "bin", app_name), c_driver_program, string(package_name, ".", julia_main))
         push!(precompiles, "@isdefined($package_name) || (import $package_name)")
         push!(precompiles, "isdefined($package_name, :$julia_main) && precompile(Tuple{typeof($package_name.$julia_main)})")
     end
@@ -1317,9 +1318,6 @@ function _create_app(package_dir::String,
                     show_timing,
                     instantiate = false)
 
-    for (app_name, julia_main) in executables
-        create_executable_from_sysimg(joinpath(app_dir, "bin", app_name), c_driver_program, string(package_name, ".", julia_main))
-    end
     return nothing
 end
 
