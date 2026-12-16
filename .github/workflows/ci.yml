@@ -61,6 +61,7 @@ jobs:
             github-runner: ubuntu-latest
             coverage: 'true'
             app-configuration: filtered
+            app-container: ubuntu:24.04
             extended-tests: sysimage
           - julia-version: '1.13'
             github-runner: windows-latest
@@ -73,6 +74,7 @@ jobs:
             app-configuration: default
             extended-tests: library
           - julia-version: '1.13'
+          PACKAGECOMPILER_TEST_APP_CONTAINER: ${{ matrix.app-container }}
             github-runner: macos-15-intel
             coverage: 'false'
             app-configuration: incremental
