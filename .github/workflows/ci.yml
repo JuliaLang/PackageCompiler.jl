@@ -74,7 +74,6 @@ jobs:
             app-configuration: default
             extended-tests: library
           - julia-version: '1.13'
-          PACKAGECOMPILER_TEST_APP_CONTAINER: ${{ matrix.app-container }}
             github-runner: macos-15-intel
             coverage: 'false'
             app-configuration: incremental
@@ -94,6 +93,7 @@ jobs:
       - uses: julia-actions/julia-runtest@6e050c8013b833b1195105ff2fce9cd802f53271 # v1.12.0
         env:
           PACKAGECOMPILER_TEST_APP_CONFIGURATION: ${{ matrix.app-configuration }}
+          PACKAGECOMPILER_TEST_APP_CONTAINER: ${{ matrix.app-container }}
           PACKAGECOMPILER_TEST_EXTENDED: ${{ matrix.extended-tests }}
         with:
           coverage: ${{ matrix.coverage }}
