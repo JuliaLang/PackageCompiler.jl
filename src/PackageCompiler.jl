@@ -631,13 +631,16 @@ end
     # On Julia 1.11 `precompilepkgs` requires FileWatching to be loaded (for the
     # pidlock), otherwise it silently compiles nothing (#1134).
     # Both functions throw when none of the listed packages is outside the sysimage.
+    # Since Julia 1.13 `precompilepkgs` throws for names of indirect dependencies, so
+    # pass `PkgId`s where supported (Julia 1.12 and later).
     using_mod, precompile = isdefined(Base, :Precompilation) ?
         ("FileWatching", "Base.Precompilation.precompilepkgs") : ("Pkg", "Pkg.precompile")
     ids = sort!([(string(id.uuid), id.name) for id in pkgids if id.uuid !== nothing])
     code = """
         using $using_mod
-        pkgs = unique!([name for (uuid, name) in $(repr(ids))
-                        if !Base.in_sysimage(Base.PkgId(Base.UUID(uuid), name))])
+        pkgs = [Base.PkgId(Base.UUID(uuid), name) for (uuid, name) in $(repr(ids))]
+        filter!(!Base.in_sysimage, pkgs)
+        hasmethod($precompile, Tuple{Vector{Base.PkgId}}) || (pkgs = unique!([pkg.name for pkg in pkgs]))
         isempty(pkgs) || $precompile(pkgs)
         """
     cmd = `$(get_julia_cmd()) --sysimage=$sysimage -e $code`
