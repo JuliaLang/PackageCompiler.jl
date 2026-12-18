@@ -481,14 +481,59 @@ end
             end
             # reuses the base sysimage cached by the nonincremental builds above
             base_sysimage = PackageCompiler.create_fresh_base_sysimage(; cpu_target="native", sysimage_build_args=``)
-            PackageCompiler.ensurecompiled(downloads_tmp, ["Downloads"], base_sysimage)
+            # NetworkOptions is only an indirect dependency of the project
+            netopts = Base.PkgId(Base.UUID("ca575930-c2e3-43a9-ace4-1e988b2c1908"), "NetworkOptions")
+            PackageCompiler.ensurecompiled(downloads_tmp, [netopts], base_sysimage)
             code = """
-                pkg = Base.PkgId(Base.UUID("f43a241f-c20a-4ad4-852c-f6b1247861c6"), "Downloads")
+                pkg = Base.PkgId(Base.UUID("$(netopts.uuid)"), "NetworkOptions")
                 print(Base.isprecompiled(pkg))
                 """
             cmd = `$(PackageCompiler.get_julia_cmd()) --sysimage=$base_sysimage -e $code`
             cmd = addenv(cmd, "JULIA_LOAD_PATH" => "$downloads_tmp$(Sys.iswindows() ? ';' : ':')@stdlib")
             @test read(cmd, String) == "true"
+        end
+
+        # Dependencies only reachable through a package in the base sysimage must be
+        # precompiled too. FileWatching is in the default sysimage, so pretend it
+        # depends on NetworkOptions, which (since Julia 1.11) is not.
+        @testset "ensurecompiled through sysimage packages" begin
+            netopts = Base.PkgId(Base.UUID("ca575930-c2e3-43a9-ace4-1e988b2c1908"), "NetworkOptions")
+            if !Base.in_sysimage(netopts)
+                tmp = mktempdir()
+                write(joinpath(tmp, "Project.toml"), """
+                    [deps]
+                    FileWatching = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
+                    """)
+                write(joinpath(tmp, "Manifest.toml"), """
+                    julia_version = "$VERSION"
+                    manifest_format = "2.0"
+
+                    [[deps.FileWatching]]
+                    deps = ["NetworkOptions"]
+                    uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
+
+                    [[deps.NetworkOptions]]
+                    uuid = "$(netopts.uuid)"
+                    """)
+                ctx = PackageCompiler.create_pkg_context(tmp)
+                pkgids = PackageCompiler.package_ids_for_sysimage(ctx, ["FileWatching"];
+                                                                  include_transitive_dependencies=true)
+                sysimage = unsafe_string(Base.JLOptions().image_file)
+                code = """
+                    pkg = Base.PkgId(Base.UUID("$(netopts.uuid)"), "NetworkOptions")
+                    print(Base.isprecompiled(pkg))
+                    """
+                cmd = `$(PackageCompiler.get_julia_cmd()) --sysimage=$sysimage -e $code`
+                # an empty depot, so that there is no cache from before
+                depot = mktempdir()
+                cmd = addenv(cmd, "JULIA_LOAD_PATH" => "$tmp$(Sys.iswindows() ? ';' : ':')@stdlib",
+                             "JULIA_DEPOT_PATH" => depot)
+                withenv("JULIA_DEPOT_PATH" => depot) do
+                    @test read(cmd, String) == "false"
+                    PackageCompiler.ensurecompiled(tmp, pkgids, sysimage)
+                    @test read(cmd, String) == "true"
+                end
+            end
         end
     end
 
