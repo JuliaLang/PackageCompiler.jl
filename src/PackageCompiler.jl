@@ -568,20 +568,27 @@ function build_or_reuse_base_sysimage(cache_path::Union{Nothing, String}, base_d
     return cache_path
 end
 
-@timeit TO "precompile packages" function ensurecompiled(project, packages, sysimage)
-    length(packages) == 0 && return
+# `pkgids` are all the packages that get loaded into the sysimage. Listing only the
+# requested ones is not enough: `precompilepkgs` does not look for dependencies through
+# packages that are already in `sysimage`.
+@timeit TO "precompile packages" function ensurecompiled(project, pkgids, sysimage)
+    length(pkgids) == 0 && return
     # Since Julia 1.11 Pkg is not in the sysimage, so under `--pkgimages=no`
     # `Pkg.precompile()` has to JIT-compile all of Pkg (tens of seconds).
     # Base.Precompilation is in the sysimage and does the actual work anyway.
     # On Julia 1.11 `precompilepkgs` requires FileWatching to be loaded (for the
     # pidlock), otherwise it silently compiles nothing (#1134).
     # Both functions throw when none of the listed packages is outside the sysimage.
+    # Since Julia 1.13 `precompilepkgs` throws for names of indirect dependencies, so
+    # pass `PkgId`s where supported (Julia 1.12 and later).
     using_mod, precompile = isdefined(Base, :Precompilation) ?
         ("FileWatching", "Base.Precompilation.precompilepkgs") : ("Pkg", "Pkg.precompile")
+    ids = sort!([(string(id.uuid), id.name) for id in pkgids if id.uuid !== nothing])
     code = """
         using $using_mod
-        pkgs = filter(p -> (id = Base.identify_package(p)) === nothing || !Base.in_sysimage(id),
-                      $(repr(String.(packages))))
+        pkgs = [Base.PkgId(Base.UUID(uuid), name) for (uuid, name) in $(repr(ids))]
+        filter!(!Base.in_sysimage, pkgs)
+        hasmethod($precompile, Tuple{Vector{Base.PkgId}}) || (pkgs = unique!([pkg.name for pkg in pkgs]))
         isempty(pkgs) || $precompile(pkgs)
         """
     cmd = `$(get_julia_cmd()) --sysimage=$sysimage -e $code`
@@ -1008,11 +1015,11 @@ function _create_sysimage(packages::Union{Nothing, String, Symbol, Vector{String
         base_sysimage = something(base_sysimage, unsafe_string(Base.JLOptions().image_file))
     end
 
-    ensurecompiled(project, packages, base_sysimage)
-
     # Requested packages must always be loaded into the sysimage. The option only
     # controls whether their dependency graph is loaded explicitly as well.
     packages_sysimg = package_ids_for_sysimage(ctx, packages; include_transitive_dependencies)
+
+    ensurecompiled(project, packages_sysimg, base_sysimage)
 
     # Add stdlibs to packages_sysimg when building from fresh base sysimage
     if !incremental && !filter_stdlibs
