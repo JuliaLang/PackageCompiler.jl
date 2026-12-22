@@ -406,6 +406,14 @@ end
             app_output = read(`$(app_path("SecondApp"))`, String)
             @test occursin("Hello from second main", app_output)
 
+            # Only the relocated bundle is available inside the container, without a host Julia installation.
+            if get(ENV, "PACKAGECOMPILER_TEST_APP_CONTAINER", "") != ""
+                image = ENV["PACKAGECOMPILER_TEST_APP_CONTAINER"]
+                mount = "type=bind,src=$(abspath(app_compiled_dir)),dst=/app,readonly"
+                output = read(`docker run --rm --network=none --mount $mount $image /app/bin/SecondApp`, String)
+                @test occursin("Hello from second main", output)
+            end
+
             io = IOBuffer()
             p = run(pipeline(ignorestatus(`$(app_path("ReturnType"))`), stderr=io;))
             @test occursin("ERROR: expected a Cint return value from function MyApp.wrong_return_type", String(take!(io)))
