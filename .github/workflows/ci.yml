@@ -43,6 +43,8 @@ jobs:
     # We do build the docs on tags.
     if: (github.event_name != 'push') || (github.ref_type != 'tag')
     timeout-minutes: 150
+    env:
+      JULIA_NUM_THREADS: '2'
     name: test (${{ matrix.julia-version }}, ${{ matrix.github-runner }}, ${{ matrix.app-configuration }})
     runs-on: ${{ matrix.github-runner }}
     strategy:
