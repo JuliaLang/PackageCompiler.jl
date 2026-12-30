@@ -52,4 +52,6 @@ const required_libraries = [
     "libatomic", "libgcc_s", "libquadmath", "libssp", "libwinpthread",
     # PCRE2_jll only records libpcre2-8, Windows also ships libpcre2-16, -32 and -posix
     "libpcre2",
+    # On Julia 1.14 no stdlib JLL records the path of the unwinder that the runtime links to
+    "libframehopunwind", "libunwind",
 ]
