@@ -106,6 +106,15 @@ end
         end
     end
 
+    @testset "stdlib_jll_files" begin
+        # `SparseArrays` opens these by their unversioned names, which are copies and not
+        # symlinks in some Julia binaries (#1175)
+        files = basename.(PackageCompiler.stdlib_jll_files("SuiteSparse_jll", PackageCompiler.julia_private_libdir()))
+        for lib in ("libcholmod", "libspqr", "libumfpack")
+            @test "$lib.$(Libdl.dlext)" in files
+        end
+    end
+
     @testset "dump_preferences" begin
         mktempdir() do dir
             write(joinpath(dir, "Project.toml"), """

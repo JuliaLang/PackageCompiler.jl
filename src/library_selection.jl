@@ -24,6 +24,14 @@ function stdlib_jll_files(jll::String, dir::String)
         dirname(path) == dir && push!(targets, path)
     end
     isempty(targets) && return String[]
+    # Some Julia binaries ship the unversioned name (`libfoo.dylib`) as a separate copy of the
+    # versioned library instead of as a symlink to it. The JLL only records the one it loads
+    # but the library may also be opened by its unversioned name (e.g. `libcholmod`).
+    for target in collect(targets)
+        name = first(split(basename(target), '.'))
+        unversioned = joinpath(dir, "$name.$(Libdl.dlext)")
+        isfile(unversioned) && push!(targets, realpath(unversioned))
+    end
     # Include the symlinks to the library (`libfoo.so` -> `libfoo.so.1` -> `libfoo.so.1.2.3`)
     return filter(f -> ispath(f) && realpath(f) in targets, readdir(dir; join=true))
 end
